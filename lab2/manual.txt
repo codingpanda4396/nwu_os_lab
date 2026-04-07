@@ -1,0 +1,82 @@
+================================================================================
+                          myshell 用户手册（简明）
+================================================================================
+
+一、myshell 是什么
+  myshell 是一个简单的命令行解释器（Shell）。启动后显示「当前目录路径>」
+  提示符，读取一行命令并执行；也可从批处理文件读入多行命令。
+
+二、启动方式
+  ./myshell              交互模式：从键盘输入命令
+  ./myshell 批处理文件   批处理：从文件中逐行读命令，读完退出
+
+三、内置命令
+  cd [目录]     切换当前目录；无参数时打印当前目录。会更新环境变量 PWD。
+  clr           清屏。
+  dir <目录>    列出该目录下的文件名。
+  environ       打印当前所有环境变量（形如 NAME=value）。
+  echo 文本     显示文本并换行；各参数之间以一个空格输出。
+  help          使用 more 分页显示本手册（需系统中有 more 命令）。
+  pause         暂停，直到按 Enter。
+  quit          退出 myshell。
+
+四、外部程序
+  非上述名称时，myshell 在 PATH 中查找可执行文件，通过 fork/exec 在子进程中
+  运行。子进程环境中会多一项：parent=<myshell 的绝对路径>。
+
+五、程序环境变量
+  shell=<myshell 的绝对路径>   当前 Shell 进程环境中由 myshell 设置。
+  parent=同上路径              仅子进程（外部程序）环境中设置，用于标识父 Shell。
+
+六、输入/输出重定向（符号与其它参数之间须有空格）
+  command < 文件     把该程序的 stdin 换成指定文件（主要用于外部命令）。
+  command > 文件     把 stdout 写入文件；存在则截断，不存在则创建。
+  command >> 文件    把 stdout 追加到文件末尾。
+  内置命令 dir、environ、echo、help 支持把输出重定向到文件（> 或 >>）。
+
+七、后台执行
+  在命令行末尾加 &（与其它符号一样须用空白分隔），Shell 启动程序后立即
+  返回提示符，不等待其结束。一般用于运行耗时较长的外部程序。
+
+八、提示符
+  交互模式下，提示符为「当前工作目录的完整路径 + >」。
+
+================================================================================
+
+
+
+
+Lab2 已按计划实现，交付内容如下。
+
+## 已创建/修改的文件
+
+| 文件 | 说明 |
+|------|------|
+| [lab2/myshell.h](lab2/myshell.h) | `ParsedLine`、读行/解析/路径解析声明；已包含 `stdio.h`（`FILE`） |
+| [lab2/utility.c](lab2/utility.c) | `read_command_line`、`parse_line`（`<` / `>` / `>>`、行尾 `&`）、`resolve_shell_path`（绝对路径 + PATH 查找） |
+| [lab2/myshell.c](lab2/myshell.c) | `shell`/`PWD` 初始化、交互/批处理循环、含 `getcwd` 的提示符、内建命令、`fork`+`execvpe`+`parent=` 环境、重定向与后台、`SIGCHLD` 忽略防僵尸 |
+| [lab2/makefile](lab2/makefile) | `gcc -std=gnu11 -D_GNU_SOURCE`，目标 `myshell` |
+| [lab2/manual.txt](lab2/manual.txt) | `help` 用 `more` 显示的手册（与可执行文件同目录下的 `manual.txt`） |
+| [lab2/batch_test.txt](lab2/batch_test.txt) | 批处理自测示例 |
+
+## 行为要点
+
+- **`pause`**：始终从 `/dev/tty`（失败则用 `stdin`）读 Enter，批处理时不会误读脚本内容。
+- **`help`**：`fork` + `execlp("more", ...)`，手册路径为 `dirname(shell 绝对路径)/manual.txt`。
+- **`clr`**：使用 ANSI 清屏，不依赖外部 `clear`。
+- **外部命令**：`execvpe` + 自建 `envp`（去掉旧 `parent=` 再追加 `parent=<与 shell 相同路径>`）。
+
+## 本地编译说明
+
+当前环境：本机 **MSYS2 gcc 无 POSIX `fork`/头文件**，**WSL 未装 gcc/make**，因此未在仓库里完成真实链接运行。请在 **Linux 或已安装 `build-essential` 的 WSL** 中执行：
+
+```bash
+cd lab2
+make
+./myshell
+./myshell batch_test.txt
+```
+
+将 `manual.txt` 与 `myshell` 放在同一目录（在 `lab2` 下 `make` 即可）。实验报告中的截图可在上述环境录制。
+
+所有相关 to-do 已勾选完成。
